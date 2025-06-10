@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { Eye, EyeOff } from 'lucide-react';
+import authService from '../services/authService';
 
 export default function Login() {
   const [email, setEmail] = useState('');
@@ -15,6 +16,13 @@ export default function Login() {
   
   // Get the redirect path from location state, default to dashboard
   const from = location.state?.from || '/dashboard';
+
+  // Check if user is already logged in
+  useEffect(() => {
+    if (authService.isAuthenticated()) {
+      navigate(from);
+    }
+  }, [navigate, from]);
   
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -22,16 +30,16 @@ export default function Login() {
     setIsLoading(true);
     
     try {
-      // Simulate API call
-      await new Promise(resolve => setTimeout(resolve, 1000));
+      console.log(email, password);
+      await authService.login({ email, password });
       
-      // Store auth token in localStorage (for demo purposes)
-      localStorage.setItem('authToken', 'demo-token');
+      if (rememberMe) {
+        localStorage.setItem('rememberMe', 'true');
+      }
       
-      // Navigate to the page user was trying to access
       navigate(from);
     } catch (err) {
-      setError('Invalid email or password. Please try again.');
+      setError(err.message || 'Invalid email or password. Please try again.');
     } finally {
       setIsLoading(false);
     }

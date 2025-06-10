@@ -3,7 +3,6 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { check, validationResult } from 'express-validator';
 import User from '../models/User.js';
-import authMiddleware from '../middleware/auth.js';
 const router = express.Router();
 
 // Register
@@ -32,7 +31,7 @@ router.post(
       user = new User({
         name,
         email,
-        password: await bcrypt.hash(password, 10),
+        password,
         userType,
         organization,
         agreeToTerms,
@@ -58,24 +57,54 @@ router.post(
     check('password', 'Password is required').exists(),
   ],
   async (req, res) => {
+    console.log('Login attempt started');
+    
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
+      console.log('Validation errors:', errors.array());
       return res.status(400).json({ errors: errors.array() });
     }
 
     const { email, password } = req.body;
-
+    console.log('Login attempt for email:', email);
+    
     try {
-      const user = await User.findOne({ email });
-      if (!user || !(await bcrypt.compare(password, user.password))) {
+      console.log('Attempting to find user in database');
+      const user = await User.findOne({ email }).select('+password');
+      
+      if (!user) {
+        console.log('User not found in database');
         return res.status(401).json({ message: 'Invalid credentials' });
       }
+      console.log('User found:', user._id);
 
+      console.log('Attempting to compare passwords');
+      const isMatch = await user.comparePassword(password);
+      
+      if (!isMatch) {
+        console.log('Password comparison failed');
+        return res.status(401).json({ message: 'Invalid credentials' });
+      }
+      console.log('Password matched successfully');
+
+      console.log('Generating JWT token');
       const payload = { id: user._id, userType: user.userType };
       const token = jwt.sign(payload, process.env.JWT_SECRET, { expiresIn: '1d' });
-
-      res.json({ token, user: { id: user._id, name: user.name, email, userType: user.userType, organization: user.organization } });
+      
+      console.log('Login successful, sending response');
+      res.json({ 
+        token, 
+        user: { 
+          id: user._id, 
+          name: user.name, 
+          email: user.email, 
+          userType: user.userType, 
+          organization: user.organization 
+        } 
+      });
     } catch (err) {
+      console.log('Error during login process:', err);
+      console.log('Error stack:', err.stack);
       res.status(500).json({ message: err.message });
     }
   }
