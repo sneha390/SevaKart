@@ -1,82 +1,150 @@
 import express from 'express';
 import { check, validationResult } from 'express-validator';
-import authMiddleware from '../middleware/auth.js';
+import auth from '../middleware/auth.js';
 import Donation from '../models/Donation.js';
+import User from '../models/User.js';
+
 const router = express.Router();
 
-// Create donation (donor only)
-router.post(
-  '/',
+// @route   POST /api/donations
+// @desc    Create a new donation
+// @access  Private
+router.post('/', [
+  auth,
   [
-    authMiddleware,
-    check('items', 'Items are required').isArray({ min: 1 }),
-    check('items.*.name', 'Item name is required').not().isEmpty(),
-    check('items.*.category', 'Item category is required').not().isEmpty(),
-    check('items.*.quantity', 'Item quantity must be a positive number').isInt({ min: 1 }),
-  ],
-  async (req, res) => {
-    if (req.user.userType !== 'donor') {
-      return res.status(403).json({ message: 'Donor access required' });
-    }
-
-    const errors = validationResult(req);
-    if (!errors.isEmpty()) {
-      return res.status(400).json({ errors: errors.array() });
-    }
-
-    try {
-      const donation = new Donation({
-        ...req.body,
-        donorId: req.user.id,
-      });
-      await donation.save();
-      res.status(201).json(donation);
-    } catch (err) {
-      res.status(400).json({ message: err.message });
-    }
+    check('items', 'Items are required').not().isEmpty(),
+    check('expiryDate', 'Expiry date is required').not().isEmpty(),
+    check('quantity', 'Quantity is required').isNumeric(),
+    check('category', 'Category is required').not().isEmpty(),
+  ]
+], async (req, res) => {
+  const errors = validationResult(req);
+  if (!errors.isEmpty()) {
+    return res.status(400).json({ errors: errors.array() });
   }
-);
 
-// Get user's donations
-router.get('/', authMiddleware, async (req, res) => {
   try {
-    const donations = await Donation.find({
-      $or: [{ donorId: req.user.id }, { recipientId: req.user.id }],
-    }).populate('donorId recipientId', 'name organization');
-    res.json(donations);
+    const { items, expiryDate, quantity, category, description, location } = req.body;
+
+    const newDonation = new Donation({
+      donor: req.user.id,
+      items,
+      expiryDate,
+      quantity,
+      category,
+      description,
+      location,
+      status: 'available'
+    });
+
+    const donation = await newDonation.save();
+    res.json(donation);
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    console.error(err.message);
+    res.status(500).send('Server Error');
   }
 });
 
-// Get urgent donation needs (mocked for frontend)
-router.get('/urgent', authMiddleware, async (req, res) => {
+// @route   GET /api/donations
+// @desc    Get all donations
+// @access  Private
+router.get('/', auth, async (req, res) => {
   try {
-    // Mocked data to match frontend urgent needs
-    const urgentNeeds = [
-      {
-        organization: 'Local Food Bank',
-        need: 'Canned goods & non-perishables',
-        distance: '1.4 miles away',
-        deadline: 'Needed by tomorrow',
-      },
-      {
-        organization: 'Community Kitchen',
-        need: 'Fresh vegetables & bread',
-        distance: '0.8 miles away',
-        deadline: 'Needed by today',
-        urgent: true,
-      },
-      {
-        organization: 'Homeless Shelter',
-        need: 'Ready-to-eat meals & bottled water',
-        distance: '2.1 miles away',
-        deadline: 'Needed within 3 days',
-      },
-    ];
-    res.json(urgentNeeds);
+    const donations = await Donation.find()
+      .populate('donor', 'name email organization')
+      .sort({ createdAt: -1 });
+    res.json(donations);
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    console.error(err.message);
+    res.status(500).send('Server Error');
+  }
+});
+
+// @route   GET /api/donations/:id
+// @desc    Get donation by ID
+// @access  Private
+router.get('/:id', auth, async (req, res) => {
+  try {
+    const donation = await Donation.findById(req.params.id)
+      .populate('donor', 'name email organization');
+    
+    if (!donation) {
+      return res.status(404).json({ message: 'Donation not found' });
+    }
+
+    res.json(donation);
+  } catch (err) {
+    console.error(err.message);
+    if (err.kind === 'ObjectId') {
+      return res.status(404).json({ message: 'Donation not found' });
+    }
+    res.status(500).send('Server Error');
+  }
+});
+
+// @route   PUT /api/donations/:id/status
+// @desc    Update donation status
+// @access  Private
+router.put('/:id/status', [
+  auth,
+  [
+    check('status', 'Status is required').not().isEmpty()
+  ]
+], async (req, res) => {
+  const errors = validationResult(req);
+  if (!errors.isEmpty()) {
+    return res.status(400).json({ errors: errors.array() });
+  }
+
+  try {
+    const donation = await Donation.findById(req.params.id);
+    
+    if (!donation) {
+      return res.status(404).json({ message: 'Donation not found' });
+    }
+
+    // Check if user is the donor
+    if (donation.donor.toString() !== req.user.id) {
+      return res.status(401).json({ message: 'User not authorized' });
+    }
+
+    donation.status = req.body.status;
+    await donation.save();
+
+    res.json(donation);
+  } catch (err) {
+    console.error(err.message);
+    if (err.kind === 'ObjectId') {
+      return res.status(404).json({ message: 'Donation not found' });
+    }
+    res.status(500).send('Server Error');
+  }
+});
+
+// @route   DELETE /api/donations/:id
+// @desc    Delete a donation
+// @access  Private
+router.delete('/:id', auth, async (req, res) => {
+  try {
+    const donation = await Donation.findById(req.params.id);
+    
+    if (!donation) {
+      return res.status(404).json({ message: 'Donation not found' });
+    }
+
+    // Check if user is the donor
+    if (donation.donor.toString() !== req.user.id) {
+      return res.status(401).json({ message: 'User not authorized' });
+    }
+
+    await donation.remove();
+    res.json({ message: 'Donation removed' });
+  } catch (err) {
+    console.error(err.message);
+    if (err.kind === 'ObjectId') {
+      return res.status(404).json({ message: 'Donation not found' });
+    }
+    res.status(500).send('Server Error');
   }
 });
 

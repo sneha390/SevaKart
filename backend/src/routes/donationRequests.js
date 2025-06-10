@@ -1,7 +1,8 @@
 import express from 'express';
 import { check, validationResult } from 'express-validator';
 import authMiddleware from '../middleware/auth.js';
-import DonationRequest from '../models/DonationRequests.js';
+import DonationRequest from '../models/DonationRequest.js';
+import Donation from '../models/Donation.js';
 const router = express.Router();
 
 // Create donation request (recipient only)
@@ -68,6 +69,171 @@ router.put('/:id', authMiddleware, async (req, res) => {
     res.json(donationRequest);
   } catch (err) {
     res.status(400).json({ message: err.message });
+  }
+});
+
+// @route   POST api/donationRequests
+// @desc    Create a new donation request
+// @access  Private
+router.post('/', [
+  authMiddleware,
+  check('donationId', 'Donation ID is required').not().isEmpty(),
+  check('status', 'Status is required').not().isEmpty()
+], async (req, res) => {
+  try {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({ errors: errors.array() });
+    }
+
+    const { donationId, status } = req.body;
+
+    // Check if donation exists and is available
+    const donation = await Donation.findById(donationId);
+    if (!donation) {
+      return res.status(404).json({ msg: 'Donation not found' });
+    }
+
+    if (donation.status !== 'available') {
+      return res.status(400).json({ msg: 'Donation is not available' });
+    }
+
+    // Create new request
+    const newRequest = new DonationRequest({
+      recipient: req.user.id,
+      donation: donationId,
+      status
+    });
+
+    const request = await newRequest.save();
+
+    // Update donation status to reserved
+    donation.status = 'reserved';
+    await donation.save();
+
+    res.json(request);
+  } catch (err) {
+    console.error(err.message);
+    res.status(500).send('Server Error');
+  }
+});
+
+// @route   GET api/donationRequests
+// @desc    Get all donation requests for the current user
+// @access  Private
+router.get('/', authMiddleware, async (req, res) => {
+  try {
+    const requests = await DonationRequest.find({ recipient: req.user.id })
+      .populate('donation')
+      .sort({ createdAt: -1 });
+    res.json(requests);
+  } catch (err) {
+    console.error(err.message);
+    res.status(500).send('Server Error');
+  }
+});
+
+// @route   GET api/donationRequests/:id
+// @desc    Get donation request by ID
+// @access  Private
+router.get('/:id', authMiddleware, async (req, res) => {
+  try {
+    const request = await DonationRequest.findById(req.params.id)
+      .populate('donation')
+      .populate('recipient', 'name email');
+
+    if (!request) {
+      return res.status(404).json({ msg: 'Request not found' });
+    }
+
+    // Check if user is the recipient
+    if (request.recipient._id.toString() !== req.user.id) {
+      return res.status(401).json({ msg: 'Not authorized' });
+    }
+
+    res.json(request);
+  } catch (err) {
+    console.error(err.message);
+    if (err.kind === 'ObjectId') {
+      return res.status(404).json({ msg: 'Request not found' });
+    }
+    res.status(500).send('Server Error');
+  }
+});
+
+// @route   PUT api/donationRequests/:id/status
+// @desc    Update donation request status
+// @access  Private
+router.put('/:id/status', [
+  authMiddleware,
+  check('status', 'Status is required').not().isEmpty()
+], async (req, res) => {
+  try {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({ errors: errors.array() });
+    }
+
+    const request = await DonationRequest.findById(req.params.id);
+    if (!request) {
+      return res.status(404).json({ msg: 'Request not found' });
+    }
+
+    // Check if user is the recipient
+    if (request.recipient.toString() !== req.user.id) {
+      return res.status(401).json({ msg: 'Not authorized' });
+    }
+
+    const { status } = req.body;
+    request.status = status;
+    await request.save();
+
+    // If request is cancelled, update donation status back to available
+    if (status === 'cancelled') {
+      const donation = await Donation.findById(request.donation);
+      if (donation) {
+        donation.status = 'available';
+        await donation.save();
+      }
+    }
+
+    res.json(request);
+  } catch (err) {
+    console.error(err.message);
+    res.status(500).send('Server Error');
+  }
+});
+
+// @route   DELETE api/donationRequests/:id
+// @desc    Delete a donation request
+// @access  Private
+router.delete('/:id', authMiddleware, async (req, res) => {
+  try {
+    const request = await DonationRequest.findById(req.params.id);
+    if (!request) {
+      return res.status(404).json({ msg: 'Request not found' });
+    }
+
+    // Check if user is the recipient
+    if (request.recipient.toString() !== req.user.id) {
+      return res.status(401).json({ msg: 'Not authorized' });
+    }
+
+    // Update donation status back to available
+    const donation = await Donation.findById(request.donation);
+    if (donation) {
+      donation.status = 'available';
+      await donation.save();
+    }
+
+    await request.remove();
+    res.json({ msg: 'Request removed' });
+  } catch (err) {
+    console.error(err.message);
+    if (err.kind === 'ObjectId') {
+      return res.status(404).json({ msg: 'Request not found' });
+    }
+    res.status(500).send('Server Error');
   }
 });
 
