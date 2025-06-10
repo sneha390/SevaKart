@@ -3,6 +3,7 @@ import { check, validationResult } from 'express-validator';
 import authMiddleware from '../middleware/auth.js';
 import DonationRequest from '../models/DonationRequest.js';
 import Donation from '../models/Donation.js';
+import mongoose from 'mongoose';
 const router = express.Router();
 
 // Create donation request (recipient only)
@@ -10,27 +11,27 @@ router.post(
   '/',
   [
     authMiddleware,
-    check('foodName', 'Food name is required').not().isEmpty(),
-    check('description', 'Description is required').not().isEmpty(),
-    check('quantity', 'Quantity must be a positive number').isInt({ min: 1 }),
-    check('preferredPickupDate', 'Preferred pickup date is required').isISO8601(),
   ],
   async (req, res) => {
     if (req.user.userType !== 'recipient') {
       return res.status(403).json({ message: 'Recipient access required' });
     }
-
+    console.log(req.body);
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
+      console.log(errors.array());
       return res.status(400).json({ errors: errors.array() });
     }
 
     try {
+      console.log(req.body);
       const donationRequest = new DonationRequest({
-        ...req.body,
-        userId: req.user.id,
+        donation: new mongoose.Types.ObjectId(req.body.donationId),
+        status: 'pending',
+        recipient: req.user.id,
       });
       await donationRequest.save();
+      console.log("Donation request created");
       res.status(201).json(donationRequest);
     } catch (err) {
       res.status(400).json({ message: err.message });
@@ -45,11 +46,18 @@ router.get('/', authMiddleware, async (req, res) => {
   }
 
   try {
-    const requests = await DonationRequest.find({ status: 'pending' }).populate('userId', 'name organization');
+    const requests = await DonationRequest.find({ status: 'pending' }).populate('recipient', 'name organization');
     res.json(requests);
   } catch (err) {
     res.status(500).json({ message: err.message });
   }
+});
+
+
+//get donation requests by user id
+router.get('/user/:id', authMiddleware, async (req, res) => {
+  const requests = await DonationRequest.find({ recipient: req.params.id }).populate('recipient', 'name organization');
+  res.json(requests);
 });
 
 // Update donation request status (donor or recipient)
@@ -60,7 +68,7 @@ router.put('/:id', authMiddleware, async (req, res) => {
       return res.status(404).json({ message: 'Donation request not found' });
     }
 
-    if (donationRequest.userId.toString() !== req.user.id && req.user.userType !== 'donor') {
+    if (donationRequest.recipient.toString() !== req.user.id && req.user.userType !== 'donor') {
       return res.status(403).json({ message: 'Not authorized' });
     }
 
@@ -77,10 +85,9 @@ router.put('/:id', authMiddleware, async (req, res) => {
 // @access  Private
 router.post('/', [
   authMiddleware,
-  check('donationId', 'Donation ID is required').not().isEmpty(),
-  check('status', 'Status is required').not().isEmpty()
 ], async (req, res) => {
   try {
+    console.log(req.body);
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
       return res.status(400).json({ errors: errors.array() });
