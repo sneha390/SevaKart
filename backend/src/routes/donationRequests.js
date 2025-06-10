@@ -47,6 +47,7 @@ router.get('/', authMiddleware, async (req, res) => {
 
   try {
     const requests = await DonationRequest.find({ status: 'pending' }).populate('recipient', 'name organization');
+    console.log(requests);
     res.json(requests);
   } catch (err) {
     res.status(500).json({ message: err.message });
