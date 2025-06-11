@@ -120,12 +120,6 @@ export default function FoodDonationApp() {
                 onClick={() => setActiveTab('donation-map')} 
               />
               <NavItem 
-                icon={<Image size={20} />} 
-                label="Scanner" 
-                active={activeTab === 'scanner'} 
-                onClick={() => setActiveTab('scanner')} 
-              />
-              <NavItem 
                 icon={<MessageCircle size={20} />} 
                 label="Messages" 
                 active={activeTab === 'chat'} 
@@ -410,14 +404,7 @@ function RecipientRequests() {
 
   const handleStatusUpdate = async (requestId, newStatus) => {
     try {
-      const response = await fetch(`/api/donationRequests/${requestId}/status`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('token')}`
-        },
-        body: JSON.stringify({ status: newStatus })
-      });
+      const response = await donationService.updateDonationRequestStatus(requestId, newStatus);
 
       if (!response.ok) {
         throw new Error('Failed to update request status');
