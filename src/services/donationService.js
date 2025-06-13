@@ -120,6 +120,18 @@ const donationService = {
   updateDonationRequestStatus: async (requestId, newStatus) => {
     try {
       const response = await api.put(`/donationRequests/${requestId}/status`, { status: newStatus });
+      console.log(response.data);
+      return response.data;
+    } catch (error) {
+      console.log(error);
+      throw error.response?.data || error.message;
+    }
+    },
+
+  // Get approved donation requests by recipient id
+  getApprovedDonationRequestsByRecipientId: async (recipientId) => {
+    try {
+      const response = await api.get(`/donationRequests/approved/${recipientId}`);
       return response.data;
     } catch (error) {
       throw error.response?.data || error.message;

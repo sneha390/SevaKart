@@ -23,7 +23,8 @@ import {
   LogOut,
   ShoppingBag,
   XCircle,
-  CheckCircle
+  CheckCircle,
+  Truck
 } from 'lucide-react';
 import authService from '../services/authService';
 import userService from '../services/userService';
@@ -68,6 +69,8 @@ export default function FoodDonationApp() {
         return <Analytics />;
       case 'settings':
         return <ProfileSettings />;
+      case 'deliveries':
+        return <PendingDeliveries />;
       default:
         return <Dashboard />;
     }
@@ -118,6 +121,12 @@ export default function FoodDonationApp() {
                 label="Donation Map" 
                 active={activeTab === 'donation-map'} 
                 onClick={() => setActiveTab('donation-map')} 
+              />
+              <NavItem 
+                icon={<Truck size={20} />} 
+                label="Pending Deliveries" 
+                active={activeTab === 'deliveries'} 
+                onClick={() => setActiveTab('deliveries')} 
               />
               <NavItem 
                 icon={<MessageCircle size={20} />} 
@@ -201,13 +210,7 @@ function Dashboard() {
             <Plus size={20} className="mr-2" />
             New Donation
           </button>
-          <button 
-            className="flex items-center px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-colors"
-            onClick={() => navigate('/order')}
-          >
-            <ShoppingBag size={20} className="mr-2" />
-            Order Food
-          </button>
+      
           <button 
             className="p-2 text-gray-600 hover:text-green-500 transition-colors"
             onClick={fetchDonations}
@@ -405,13 +408,12 @@ function RecipientRequests() {
   const handleStatusUpdate = async (requestId, newStatus) => {
     try {
       const response = await donationService.updateDonationRequestStatus(requestId, newStatus);
-
-      if (!response.ok) {
-        throw new Error('Failed to update request status');
+      
+      if(response.status === 'approved'){
+        // Refresh Fthe requests list
+        fetchRequests();
       }
 
-      // Refresh the requests list
-      fetchRequests();
     } catch (err) {
       setError(err.message);
     }
@@ -764,3 +766,184 @@ function RecentScanItem({ name, category, expiry, time, expiringAlert }) {
   );
 }
 
+// Pending Deliveries Component
+function PendingDeliveries() {
+  const [requests, setRequests] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
+
+  useEffect(() => {
+    fetchRequests();
+  }, []);
+
+  const fetchRequests = async () => {
+    try {
+      const response = await donationService.getApprovedDonationRequestsByRecipientId(
+        JSON.parse(localStorage.getItem('user')).id
+      );
+      setRequests(response);
+    } catch (err) {
+      setError('Failed to load pending deliveries');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleStatusUpdate = async (requestId, newStatus) => {
+    try {
+      await donationService.updateDonationRequestStatus(requestId, newStatus);
+      fetchRequests();
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
+  const filteredRequests = requests.filter(request => {
+    if (!request?.recipient) return false;
+    const nameMatch = request.recipient.name?.toLowerCase().includes(searchQuery.toLowerCase()) || false;
+    const orgMatch = request.recipient.organization?.toLowerCase().includes(searchQuery.toLowerCase()) || false;
+    return nameMatch || orgMatch;
+  });
+
+  return (
+    <div className="p-6">
+      <div className="flex items-center justify-between mb-6">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-800">Pending Deliveries</h1>
+          <p className="text-gray-600">Manage approved donations that need to be delivered</p>
+        </div>
+        
+        <div className="flex items-center gap-4">
+          <div className="relative">
+            <input 
+              type="text" 
+              placeholder="Search recipients..." 
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="pl-10 pr-4 py-2 border border-gray-200 rounded-lg w-64 focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent"
+            />
+            <Search size={16} className="absolute left-3 top-3 text-gray-400" />
+          </div>
+          
+          <button 
+            className="p-2 text-gray-600 hover:text-green-500 transition-colors"
+            onClick={fetchRequests}
+          >
+            <RefreshCw size={20} />
+          </button>
+        </div>
+      </div>
+
+      {error && (
+        <div className="mb-4 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-md">
+          {error}
+        </div>
+      )}
+
+      {/* Stats Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+        <StatCard 
+          title="Pending Deliveries" 
+          value={requests.length.toString()} 
+          change="Awaiting delivery" 
+          alert={true}
+        />
+        <StatCard 
+          title="Today's Deliveries" 
+          value={requests.filter(r => {
+            const today = new Date();
+            const requestDate = new Date(r.createdAt);
+            return requestDate.toDateString() === today.toDateString();
+          }).length.toString()} 
+          change="Scheduled for today" 
+          positive={true}
+        />
+        <StatCard 
+          title="Completed Deliveries" 
+          value={requests.filter(r => r.status === 'completed').length.toString()} 
+          change="Successfully delivered" 
+          positive={true}
+        />
+      </div>
+
+      {/* Deliveries List */}
+      <div className="bg-white rounded-xl shadow-sm overflow-hidden">
+        <div className="p-6">
+          <h2 className="text-lg font-semibold text-gray-800 mb-4">Delivery List</h2>
+          
+          {isLoading ? (
+            <div className="text-center py-4">
+              <p className="text-gray-500">Loading deliveries...</p>
+            </div>
+          ) : filteredRequests.length === 0 ? (
+            <div className="text-center py-4">
+              <p className="text-gray-500">No pending deliveries found</p>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {filteredRequests.map(request => (
+                <div key={request._id} className="border border-gray-200 rounded-lg p-4">
+                  <div className="flex justify-between items-start">
+                    <div>
+                      <h3 className="font-medium text-gray-800">{request.recipient.name}</h3>
+                      <p className="text-sm text-gray-500 mt-1">
+                        {request.recipient.organization || 'Individual Recipient'}
+                      </p>
+                      <p className="text-xs text-gray-500 mt-1">
+                        Approved on: {new Date(request.createdAt).toLocaleDateString()}
+                      </p>
+                    </div>
+                    <div className="flex items-center space-x-3">
+                      <button
+                        onClick={() => handleStatusUpdate(request._id, 'completed')}
+                        className="px-4 py-2 text-sm font-medium text-green-600 bg-green-50 hover:bg-green-100 rounded-lg transition-colors"
+                      >
+                        <CheckCircle size={16} className="inline-block mr-1" />
+                        Mark as Delivered
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                      <h4 className="text-sm font-medium text-gray-700 mb-2">Donation Details</h4>
+                      <div className="space-y-2">
+                        <p className="text-sm text-gray-600">
+                          Items: {request.donation?.items || 'Not specified'}
+                        </p>
+                        <p className="text-sm text-gray-600">
+                          Category: {request.donation?.category || 'Not specified'}
+                        </p>
+                        <p className="text-sm text-gray-600">
+                          Quantity: {request.donation?.quantity || 'Not specified'}
+                        </p>
+                        <p className="text-sm text-gray-600">
+                          Expires: {request.donation?.expiryDate ? new Date(request.donation.expiryDate).toLocaleDateString() : 'Not specified'}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div>
+                      <h4 className="text-sm font-medium text-gray-700 mb-2">Delivery Information</h4>
+                      <div className="space-y-2">
+                        <p className="text-sm text-gray-600 flex items-center">
+                          <MapPin size={14} className="mr-2" />
+                          {request.recipient.address || 'Address not provided'}
+                        </p>
+                        <p className="text-sm text-gray-600 flex items-center">
+                          <Clock size={14} className="mr-2" />
+                          Preferred pickup time: {request.preferredPickupTime || 'Not specified'}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
