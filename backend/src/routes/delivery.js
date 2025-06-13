@@ -6,7 +6,7 @@ const router = express.Router();
 
 // APIs
 // Create a new delivery request
-router.post("/api/deliveries", async (req, res) => {
+router.post("/", async (req, res) => {
   const { orderId, customerDetails, deliveryType } = req.body;
 
   // Validate request body
@@ -48,30 +48,40 @@ router.post("/api/deliveries", async (req, res) => {
 });
 
 // Get all pending delivery requests
-router.get("/api/deliveries", async (req, res) => {
+router.get("/", async (req, res) => {
   const deliveries = await Delivery.find({ status: "Pending" });
   res.json(deliveries);
 });
 
 // Accept a delivery request
-router.put("/api/deliveries/:id/accept", async (req, res) => {
+router.put("/:id/accept", async (req, res) => {
   const delivery = await Delivery.findById(req.params.id);
   if (!delivery || delivery.status !== "Pending") {
     return res.status(400).json({ message: "Invalid request" });
   }
   delivery.status = "Accepted";
-  delivery.deliveryPersonId = req.user.id;
+  delivery.deliveryPersonId = "Tejas"; // req.user.id;
   await delivery.save();
   res.json({ message: "Delivery accepted", delivery });
 });
 
+// Find delivery by id
+router.get("/:id", async (req, res) => {
+  const delivery = await Delivery.findById(req.params.id);
+  if (!delivery ) {
+    return res.status(404).json({ message: "Delivery not found" });
+  }
+  
+  res.json({ delivery });
+});
+
 // Complete a delivery request
-router.put("/api/deliveries/:id/complete", async (req, res) => {
+router.put("/:id/complete", async (req, res) => {
   const delivery = await Delivery.findById(req.params.id);
   if (
     !delivery ||
     delivery.status !== "Accepted" ||
-    delivery.deliveryPersonId !== req.user.id
+    delivery.deliveryPersonId !== "Tejas" //        req.user.id
   ) {
     return res.status(400).json({ message: "Invalid request" });
   }
@@ -82,7 +92,7 @@ router.put("/api/deliveries/:id/complete", async (req, res) => {
 });
 
 // Reject a delivery request
-router.put("/api/deliveries/:id/reject", async (req, res) => {
+router.put("/:id/reject", async (req, res) => {
   const delivery = await Delivery.findById(req.params.id);
   if (!delivery || delivery.status !== "Pending") {
     return res.status(400).json({ message: "Invalid request" });

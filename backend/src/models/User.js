@@ -21,7 +21,7 @@ const userSchema = new mongoose.Schema({
   },
   userType: { 
     type: String, 
-    enum: ['donor', 'recipient'], 
+    enum: ['donor', 'recipient','deliveryPerson'], 
     required: true 
   },
   organization: { type: String },
