@@ -122,6 +122,7 @@ const donationService = {
       const response = await api.put(`/donationRequests/${requestId}/status`, { status: newStatus });
       return response.data;
     } catch (error) {
+      console.log(error);
       throw error.response?.data || error.message;
     }
   }
