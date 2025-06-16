@@ -584,7 +584,7 @@ export default function LandingPage() {
               </div>
               
               <div className="mt-8">
-                <Link to="/order" className="inline-flex items-center bg-green-500 text-white px-6 py-3 rounded-lg hover:bg-green-600">
+                <Link to="/login" className="inline-flex items-center bg-green-500 text-white px-6 py-3 rounded-lg hover:bg-green-600">
                   Start Ordering <ShoppingBag size={18} className="ml-2" />
                 </Link>
               </div>

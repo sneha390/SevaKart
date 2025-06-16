@@ -54,6 +54,25 @@ router.get('/', authMiddleware, async (req, res) => {
   }
 });
 
+// Get all approved donation requests for a recipient
+router.get('/approved/:id', authMiddleware, async (req, res) => {
+  try {
+    // first get all the donations done by the recipient  
+    const donations = await Donation.find({ 
+      donor: req.params.id 
+    });
+    console.log(donations);
+    // then get all the donation requests for the recipient
+    const allDonationIds = donations.map(donation => donation._id);
+    const allDonationRequests = await DonationRequest.find({
+      status: 'approved'
+    }).populate('donation').populate('recipient');
+    console.log(allDonationRequests);
+    res.json(allDonationRequests);
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+});
 
 //get donation requests by user id
 router.get('/user/:id', authMiddleware, async (req, res) => {
@@ -177,37 +196,45 @@ router.put('/:id/status', [
   check('status', 'Status is required').not().isEmpty()
 ], async (req, res) => {
   try {
+    console.log('Request body:', req.body);
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
+      console.log('Validation errors:', errors.array());
       return res.status(400).json({ errors: errors.array() });
     }
 
+    console.log('Finding donation request with ID:', req.params.id);
     const request = await DonationRequest.findById(req.params.id);
     if (!request) {
+      console.log('Request not found for ID:', req.params.id);
       return res.status(404).json({ msg: 'Request not found' });
     }
 
-    // Check if user is the recipient
-    if (request.recipient.toString() !== req.user.id) {
-      return res.status(401).json({ msg: 'Not authorized' });
-    }
-
     const { status } = req.body;
+    console.log('Updating request status to:', status);
     request.status = status;
     await request.save();
+    console.log('Request status updated successfully');
 
     // If request is cancelled, update donation status back to available
     if (status === 'cancelled') {
+      console.log('Request cancelled, updating donation status');
       const donation = await Donation.findById(request.donation);
       if (donation) {
+        console.log('Found donation, updating status to available');
         donation.status = 'available';
         await donation.save();
+        console.log('Donation status updated successfully');
+      } else {
+        console.log('Donation not found for ID:', request.donation);
       }
     }
 
+    console.log('Request completed successfully');
     res.json(request);
   } catch (err) {
-    console.error(err.message);
+    console.error('Error in status update:', err.message);
+    console.error('Error stack:', err.stack);
     res.status(500).send('Server Error');
   }
 });
