@@ -12,7 +12,7 @@ Real-Time Updates: Request statuses (pending, accepted, delivered) are updated v
 Responsive UI: Tailwind CSS ensures mobile-first design, with components like OrderFood.jsx optimized for accessibility and performance.
 
 #Setup
-Clone: git clone https://github.com/your-username/sevakart.git
+Clone: git clone https://github.com/sneha390/sevakart.git
 Install: npm install in backend and frontend.
 Configure: Create backend/.env with:
 MONGO_URI=mongodb_connection_string
