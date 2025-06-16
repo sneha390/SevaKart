@@ -24,7 +24,9 @@ Install: npm install in backend and frontend.
 Configure: Create backend/.env with:
 
 MONGO_URI=mongodb_connection_string
+
 JWT_SECRET=secret_key
+
 PORT=5000
 
 Run: npm start in backend (http://localhost:5000) and frontend (http://localhost:3000).
