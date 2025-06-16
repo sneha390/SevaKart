@@ -1,12 +1,22 @@
-# React + Vite
+#SevaKart - Food Donation Platform
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+SevaKart is a full-stack web application for food donation, enabling donors to list surplus food and recipients to request it. Built with a React frontend, Node.js/Express.js backend, and MongoDB, it prioritizes scalability, security, and a responsive UI.SevaKart leverages a client-server architecture with RESTful APIs for data exchange. The frontend, built with React and Tailwind CSS, delivers a responsive SPA. The backend, powered by Node.js and Express.js, handles CRUD operations and authentication. MongoDB stores user, food, and request data with flexible schemas.
 
-Currently, two official plugins are available:
+Key Features & Implementation
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+Authentication: JSON Web Tokens (JWT) secure endpoints. Middleware (middleware/auth.js) validates tokens for protected routes like /api/food and /api/requests.
+Food Listing: Donors create food items via POST /api/food, stored in MongoDB’s Food collection (models/Food.js). Includes fields for type, quantity, and pickup location.
+Request System: Recipients browse food via OrderFood.jsx, a React component fetching data from GET /api/food. Requests are submitted via POST /api/requests, linked to the Request model (models/Request.js).
+Dashboards: Role-based dashboards (dashboard.jsx) use React Router for navigation. Donors view active donations; recipients track requests. State management via React hooks.
+Real-Time Updates: Request statuses (pending, accepted, delivered) are updated via PATCH /api/requests/:id, reflected instantly in the UI using async API calls.
+Responsive UI: Tailwind CSS ensures mobile-first design, with components like OrderFood.jsx optimized for accessibility and performance.
 
-## Expanding the ESLint configuration
+#Setup
+Clone: git clone https://github.com/your-username/sevakart.git
+Install: npm install in backend and frontend.
+Configure: Create backend/.env with:
+MONGO_URI=mongodb_connection_string
+JWT_SECRET=secret_key
+PORT=5000
+Run: npm start in backend (http://localhost:5000) and frontend (http://localhost:3000).
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
