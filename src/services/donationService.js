@@ -134,6 +134,7 @@ const donationService = {
       const response = await api.get(`/donationRequests/approved/${recipientId}`);
       return response.data;
     } catch (error) {
+      console.log(error);
       throw error.response?.data || error.message;
     }
   }

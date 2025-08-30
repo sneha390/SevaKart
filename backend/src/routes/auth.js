@@ -12,7 +12,7 @@ router.post(
     check('name', 'Name is required').not().isEmpty(),
     check('email', 'Please include a valid email').isEmail(),
     check('password', 'Password must be 6 or more characters').isLength({ min: 6 }),
-    check('userType', 'User type must be donor or recipient').isIn(['donor', 'recipient']),
+    check('userType', 'User type must be donor or recipient or deliveryPerson').isIn(['donor', 'recipient', 'deliveryPerson']),
   ],
   async (req, res) => {
     const errors = validationResult(req);
@@ -32,7 +32,7 @@ router.post(
         name,
         email,
         password,
-        userType,
+        userType, //'donor', 'recipient','deliveryPerson'
         organization,
         agreeToTerms,
       });

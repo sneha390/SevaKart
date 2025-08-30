@@ -14,6 +14,7 @@ import messagesRoutes from './routes/messages.js';
 import analyticsRoutes from './routes/analytics.js';
 import scansRoutes from './routes/scans.js';
 import userRoutes from './routes/users.js';
+import dilevryRoutes from './routes/delivery.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -49,9 +50,10 @@ app.use('/api/messages', messagesRoutes);
 app.use('/api/analytics', analyticsRoutes);
 app.use('/api/scans', scansRoutes);
 app.use('/api/users', userRoutes);
+app.use('/api/deliveries', dilevryRoutes);
 
 // Error handling middleware
-app.use((err, req, res, next) => {
+app.use((err, req, res,next) => {
   console.error(err.stack);
   res.status(500).json({ message: 'Something went wrong!' });
 });
